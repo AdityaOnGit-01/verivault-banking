@@ -721,9 +721,14 @@ function exportCsv() {
   try {
     await api("/api/health");
     if (authToken) {
-      const me = await api("/api/me");
-      currentAccount = me.account;
-      enterDashboard(me.backend);
+      try {
+        const me = await api("/api/me");
+        currentAccount = me.account;
+        enterDashboard(me.backend);
+      } catch (_) {
+        authToken = null;
+        localStorage.removeItem("vv_token");
+      }
     }
   } catch (_) {
     document.getElementById("offline-banner").classList.remove("hidden");
