@@ -1,0 +1,45 @@
+========================================================================
+VERIVAULT — QUICK VIVA QUESTIONS, CONTRIBUTIONS & SHA-256 LEDGER GUIDE
+========================================================================
+30-SECOND OPENING PITCH:
+"Ma'am, our Java project is VeriVault, a Smart Banking Transaction System
+with two security novelties: a Real-Time Fraud-Shield Engine that scores
+every debit across 4 rules and triggers an OTP hold or auto-block before
+money moves, and a SHA-256 Hash-Chained Audit Ledger that proves no
+transaction record has been tampered with."
+
+TEAM CONTRIBUTIONS:
+1. Aman Sangal (1024170331) - Backend & Testing:
+   Files: model/*.java, AccountService.java, TransactionService.java, BankingTestSuite.java
+   Work: OOP models, salted SHA-256 PIN login, Bearer tokens, deposit/withdraw/transfer,
+         daily spending limit guard, spend analytics, and 10 automated test cases.
+
+2. Aditya Sharma (1024170332) - Database & Novelty Modules:
+   Files: database/schema.sql, schema_sqlite.sql, db/*.java, FraudDetectionEngine.java, AuditChainService.java
+   Work: 3NF SQL schema & views, JDBC PreparedStatement + ACID rollback, LocalStore fallback,
+         4-rule Fraud-Shield Engine, and SHA-256 Hash-Chained Audit Ledger.
+
+3. Sahil Sharma (1024170333) - Frontend & REST API Gateway:
+   Files: VeriVaultServer.java, JsonUtil.java, web/index.html, web/styles.css, launch scripts
+   Work: Embedded multi-threaded Java HttpServer (15 JSON APIs), Bearer auth,
+         responsive web UI, OTP verification modal, ledger verifier UI, CSV export.
+
+WHAT IS THE SHA-256 AUDIT LEDGER? (20-SECOND ANSWER):
+In a normal database, someone with SQL access can silently edit an old row.
+Our SHA-256 Audit Ledger chains every completed transaction cryptographically:
+each block computes curr_hash = SHA-256(prev_hash + "|" + payload), starting
+from a 64-zero Genesis Hash. Clicking "Verify Ledger Integrity" recomputes
+the entire chain from Block #1 — if even Rs. 1 was altered in any past row,
+the hash breaks and flags the exact tampered block.
+
+4 FRAUD-SHIELD RULES & THRESHOLDS:
+- Velocity Burst (>= 3 outgoing tx in 5 min)        : +35 pts
+- High-Value Anomaly (>= Rs. 50,000 or > 3x avg)    : +35 pts
+- Rapid Balance Drain (>= 80% of current balance)   : +25 pts
+- Off-Hours Debit (00:00-05:00 for >= Rs. 10,000)   : +15 pts
+Decision: 0-54 APPROVE | 55-84 OTP HOLD (6-digit OTP) | 85-100 AUTO-BLOCK
+
+Full detailed guides & all 10 live test case steps are in reports_and_guides/:
+- VeriVault_Project_Report.pdf
+- VeriVault_Viva_Contribution_Self_Guide.pdf
+- VeriVault_10_Test_Cases_Frontend_Demo_Guide.pdf

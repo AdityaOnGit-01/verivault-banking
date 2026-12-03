@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VeriVault — Smart Banking &amp; Fraud-Shield System</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- AUTH VIEW -->
+  <div id="auth-view" class="auth-shell">
+    <div class="auth-card">
+      <div class="brand-row">
+        <div class="brand-logo">VV</div>
+        <div>
+          <h1>VeriVault Bank</h1>
+          <p class="subtitle">Smart Banking Transaction &amp; Real-Time Fraud-Shield System</p>
+        </div>
+      </div>
+
+      <div id="offline-banner" class="banner banner-warn hidden">
+        Java backend not detected at <code>http://localhost:8080</code>. Start <code>run.bat</code> / <code>run.sh</code> for live Java API + DB mode.
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" id="tab-login" onclick="switchAuthTab('login')">Sign In</button>
+        <button class="tab-btn" id="tab-register" onclick="switchAuthTab('register')">Open New Account</button>
+      </div>
+
+      <form id="login-form" onsubmit="handleLogin(event)">
+        <div class="field">
+          <label>Account Number or Email</label>
+          <input type="text" id="login-id" placeholder="e.g. VV10010001" required />
+        </div>
+        <div class="field">
+          <label>4–6 Digit Security PIN</label>
+          <input type="password" id="login-pin" placeholder="1234" required />
+        </div>
+        <button type="submit" class="btn btn-primary full">Sign In to VeriVault</button>
+
+        <div class="demo-box">
+          <div class="demo-title">Quick Demo Accounts (Default PIN: <strong>1234</strong>)</div>
+          <div class="demo-chips">
+            <button type="button" class="chip" onclick="fillDemo('VV10010001')">Aman (VV10010001)</button>
+            <button type="button" class="chip" onclick="fillDemo('VV10010002')">Aditya (VV10010002)</button>
+            <button type="button" class="chip" onclick="fillDemo('VV10010003')">Sahil (VV10010003)</button>
+          </div>
+        </div>
+      </form>
+
+      <form id="register-form" class="hidden" onsubmit="handleRegister(event)">
+        <div class="field">
+          <label>Full Name</label>
+          <input type="text" id="reg-name" placeholder="Full Name" required />
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>Email</label>
+            <input type="email" id="reg-email" placeholder="name@thapar.edu" required />
+          </div>
+          <div class="field">
+            <label>Phone</label>
+            <input type="text" id="reg-phone" placeholder="9876543210" required />
+          </div>
+        </div>
+        <div class="grid-3">
+          <div class="field">
+            <label>Account Type</label>
+            <select id="reg-type">
+              <option value="SAVINGS">SAVINGS</option>
+              <option value="CURRENT">CURRENT</option>
+              <option value="STUDENT">STUDENT</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>4–6 Digit PIN</label>
+            <input type="password" id="reg-pin" pattern="\d{4,6}" placeholder="1234" required />
+          </div>
+          <div class="field">
+            <label>Initial Deposit (&#8377;)</label>
+            <input type="number" id="reg-deposit" min="0" step="100" value="10000" required />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary full">Create Account &amp; Sign In</button>
+      </form>
+      <div id="auth-error" class="error-msg hidden"></div>
+    </div>
+  </div>
+
+  <!-- DASHBOARD VIEW -->
+  <div id="app-view" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-logo sm">VV</div>
+        <div>
+          <div class="brand-name">VeriVault</div>
+          <div class="brand-tag">Fraud-Shield Engine</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" onclick="showPanel('overview', this)">Dashboard &amp; Transact</button>
+        <button class="nav-item" onclick="showPanel('history', this)">Transaction History</button>
+        <button class="nav-item" onclick="showPanel('fraud', this)">Fraud-Shield Alerts</button>
+        <button class="nav-item" onclick="showPanel('ledger', this)">SHA-256 Audit Ledger</button>
+        <button class="nav-item" onclick="showPanel('analytics', this)">Spend Analytics &amp; Limits</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="backend-pill" id="backend-label">Connected: Java Server</div>
+        <button class="btn btn-ghost full" onclick="handleLogout()">Sign Out</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h2 id="welcome-title">Welcome back</h2>
+          <div class="meta-line">
+            <span id="acc-number-badge" class="pill">VV10010001</span>
+            <span id="acc-type-badge" class="pill pill-alt">SAVINGS</span>
+            <span id="acc-email-text" class="muted"></span>
+          </div>
+        </div>
+        <button class="btn btn-outline" onclick="refreshAll()">Refresh Data</button>
+      </header>
+
+      <div id="toast" class="toast hidden"></div>
+
+      <!-- KPI ROW -->
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Available Balance</div>
+          <div class="kpi-value" id="kpi-balance">&#8377;0.00</div>
+          <div class="kpi-sub">Real-time ACID balance</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Daily Limit Used</div>
+          <div class="kpi-value" id="kpi-daily">&#8377;0 / &#8377;1,00,000</div>
+          <div class="progress-bar"><div id="kpi-daily-bar" class="progress-fill"></div></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Total Inflow / Outflow</div>
+          <div class="kpi-value sm" id="kpi-flow">+&#8377;0 / -&#8377;0</div>
+          <div class="kpi-sub">Completed transactions</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Fraud-Shield Flags</div>
+          <div class="kpi-value" id="kpi-flags">0</div>
+          <div class="kpi-sub">OTP holds &amp; blocked attempts</div>
+        </div>
+      </section>
+
+      <!-- PANEL 1: OVERVIEW & TRANSACT -->
+      <section id="panel-overview" class="panel">
+        <div class="action-grid">
+          <!-- Transfer -->
+          <div class="card">
+            <h3>Atomic Fund Transfer</h3>
+            <p class="card-desc">Runs 4-rule Fraud-Shield scoring &amp; atomic ACID debit/credit.</p>
+            <form onsubmit="handleTransfer(event)">
+              <div class="field">
+                <label>Recipient Account</label>
+                <select id="tr-to" required></select>
+              </div>
+              <div class="grid-2">
+                <div class="field">
+                  <label>Amount (&#8377;)</label>
+                  <input type="number" id="tr-amount" min="1" step="0.01" placeholder="2500" required />
+                </div>
+                <div class="field">
+                  <label>Category</label>
+                  <select id="tr-category">
+                    <option>Transfer</option><option>Education</option><option>Utilities</option>
+                    <option>Shopping</option><option>Dining</option><option>Rent</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label>Description</label>
+                <input type="text" id="tr-desc" placeholder="e.g. Lab project split" />
+              </div>
+              <button type="submit" class="btn btn-primary full">Send Transfer</button>
+            </form>
+          </div>
+
+          <!-- Deposit & Withdraw -->
+          <div class="card">
+            <h3>Quick Deposit / Withdrawal</h3>
+            <p class="card-desc">Instant ledger settlement with SHA-256 block sealing.</p>
+            <div class="mini-tabs">
+              <button class="mini-tab active" id="mt-dep" onclick="switchCashMode('deposit')">Deposit</button>
+              <button class="mini-tab" id="mt-wd" onclick="switchCashMode('withdraw')">Withdraw</button>
+            </div>
+            <form onsubmit="handleCashOp(event)">
+              <div class="grid-2">
+                <div class="field">
+                  <label>Amount (&#8377;)</label>
+                  <input type="number" id="cash-amount" min="1" step="0.01" placeholder="5000" required />
+                </div>
+                <div class="field">
+                  <label>Category</label>
+                  <select id="cash-category">
+                    <option>Salary</option><option>Deposit</option><option>Cash Withdrawal</option>
+                    <option>Dining</option><option>Shopping</option><option>Utilities</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label>Description</label>
+                <input type="text" id="cash-desc" placeholder="e.g. Cash deposit / ATM withdrawal" />
+              </div>
+              <button type="submit" id="cash-submit-btn" class="btn btn-accent full">Deposit Funds</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="card mt-16">
+          <div class="card-head">
+            <h3>Recent Activity</h3>
+            <button class="btn btn-sm btn-outline" onclick="exportCsv()">Export CSV</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>TX ID</th><th>Type</th><th>Counterparty</th><th>Category</th><th>Amount</th><th>Risk</th><th>Status</th><th>Action</th></tr>
+              </thead>
+              <tbody id="recent-tx-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANEL 2: FULL HISTORY -->
+      <section id="panel-history" class="panel hidden">
+        <div class="card">
+          <div class="card-head">
+            <h3>Complete Transaction Statement</h3>
+            <div class="filter-row">
+              <select id="filter-type" onchange="renderHistoryTable()">
+                <option value="ALL">All Types</option>
+                <option value="DEPOSIT">Deposit</option>
+                <option value="WITHDRAWAL">Withdrawal</option>
+                <option value="TRANSFER">Transfer</option>
+              </select>
+              <select id="filter-status" onchange="renderHistoryTable()">
+                <option value="ALL">All Statuses</option>
+                <option value="COMPLETED">Completed</option>
+                <option value="FLAGGED_OTP">Flagged (OTP)</option>
+                <option value="BLOCKED">Blocked</option>
+              </select>
+              <button class="btn btn-sm btn-outline" onclick="exportCsv()">Export CSV</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>TX ID</th><th>Time</th><th>Type</th><th>From &rarr; To</th><th>Category</th><th>Description</th><th>Amount</th><th>Risk</th><th>Status</th></tr>
+              </thead>
+              <tbody id="full-tx-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANEL 3: FRAUD ALERTS -->
+      <section id="panel-fraud" class="panel hidden">
+        <div class="card">
+          <h3>Real-Time Fraud-Shield Alerts</h3>
+          <p class="card-desc">Every outgoing debit is scored (0–100) across Velocity Burst, High-Value Deviation, Rapid Balance Drain (&ge;80%), and Off-Hours rules.</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Alert #</th><th>TX ID</th><th>Risk Score</th><th>Triggered Heuristics</th><th>Action Taken</th><th>Timestamp</th></tr>
+              </thead>
+              <tbody id="fraud-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANEL 4: SHA-256 AUDIT LEDGER -->
+      <section id="panel-ledger" class="panel hidden">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Tamper-Evident SHA-256 Audit Ledger</h3>
+              <p class="card-desc">Each completed transaction is cryptographically chained to the previous block's SHA-256 digest.</p>
+            </div>
+            <button class="btn btn-primary" onclick="loadLedger(true)">Verify Ledger Integrity</button>
+          </div>
+          <div id="ledger-status" class="banner banner-ok">Click "Verify Ledger Integrity" to recompute the entire SHA-256 chain.</div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Block #</th><th>TX ID</th><th>Sealed Payload</th><th>Prev Hash (Prefix)</th><th>Current SHA-256 Hash</th></tr>
+              </thead>
+              <tbody id="ledger-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANEL 5: ANALYTICS & LIMITS -->
+      <section id="panel-analytics" class="panel hidden">
+        <div class="action-grid">
+          <div class="card">
+            <h3>Spending Breakdown by Category</h3>
+            <p class="card-desc">Aggregated completed outflows from your account.</p>
+            <div id="category-bars" class="cat-bars"></div>
+          </div>
+          <div class="card">
+            <h3>Daily Spending Limit Guard</h3>
+            <p class="card-desc">Adjust your maximum daily outgoing debit limit (&#8377;1,000 – &#8377;5,00,000).</p>
+            <form onsubmit="handleUpdateLimit(event)">
+              <div class="field">
+                <label>New Daily Limit (&#8377;)</label>
+                <input type="number" id="new-limit-input" min="1000" max="500000" step="1000" required />
+              </div>
+              <button type="submit" class="btn btn-primary full">Save Daily Limit</button>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- OTP MODAL -->
+  <div id="otp-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3>Fraud-Shield OTP Verification Required</h3>
+      <p id="otp-reason" class="card-desc"></p>
+      <div class="otp-demo-pill">Simulated SMS OTP for Demo: <strong id="otp-demo-code">------</strong></div>
+      <form onsubmit="handleVerifyOtp(event)">
+        <input type="hidden" id="otp-tx-id" />
+        <div class="field">
+          <label>Enter 6-Digit OTP to Authorize Settlement</label>
+          <input type="text" id="otp-input" maxlength="6" placeholder="Enter 6-digit OTP" required />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" onclick="closeOtpModal()">Cancel Hold</button>
+          <button type="submit" class="btn btn-primary">Verify &amp; Settle</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+const API_BASE = window.location.protocol === "file:" ? "http://localhost:8080" : "";
+let authToken = localStorage.getItem("vv_token") || null;
+let currentAccount = null;
+let allTransactions = [];
+let cashMode = "deposit";
+
+function fmtRs(n) {
+  const num = Number(n || 0);
+  return "\u20B9" + num.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+async function api(path, method = "GET", body = null) {
+  const headers = { "Content-Type": "application/json" };
+  if (authToken) headers["Authorization"] = "Bearer " + authToken;
+  const res = await fetch(API_BASE + path, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : null
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "Request failed");
+  return data;
+}
+
+function switchAuthTab(tab) {
+  document.getElementById("tab-login").classList.toggle("active", tab === "login");
+  document.getElementById("tab-register").classList.toggle("active", tab === "register");
+  document.getElementById("login-form").classList.toggle("hidden", tab !== "login");
+  document.getElementById("register-form").classList.toggle("hidden", tab !== "register");
+  document.getElementById("auth-error").classList.add("hidden");
+}
+
+function fillDemo(accNum) {
+  document.getElementById("login-id").value = accNum;
+  document.getElementById("login-pin").value = "1234";
+}
+
+function showAuthError(msg) {
+  const el = document.getElementById("auth-error");
+  el.textContent = msg;
+  el.classList.remove("hidden");
+}
+
+function showToast(msg, type = "ok") {
+  const el = document.getElementById("toast");
+  el.className = "toast toast-" + type;
+  el.textContent = msg;
+  el.classList.remove("hidden");
+  setTimeout(() => el.classList.add("hidden"), 6000);
+}
+
+async function handleLogin(e) {
+  e.preventDefault();
+  try {
+    const data = await api("/api/login", "POST", {
+      accountNumber: document.getElementById("login-id").value.trim(),
+      pin: document.getElementById("login-pin").value.trim()
+    });
+    authToken = data.token;
+    localStorage.setItem("vv_token", authToken);
+    currentAccount = data.account;
+    enterDashboard(data.backend);
+  } catch (err) {
+    showAuthError(err.message);
+  }
+}
+
+async function handleRegister(e) {
+  e.preventDefault();
+  try {
+    const data = await api("/api/register", "POST", {
+      holderName: document.getElementById("reg-name").value.trim(),
+      email: document.getElementById("reg-email").value.trim(),
+      phone: document.getElementById("reg-phone").value.trim(),
+      accountType: document.getElementById("reg-type").value,
+      pin: document.getElementById("reg-pin").value.trim(),
+      initialDeposit: document.getElementById("reg-deposit").value
+    });
+    authToken = data.token;
+    localStorage.setItem("vv_token", authToken);
+    currentAccount = data.account;
+    enterDashboard("Java Server");
+    showToast("Account " + currentAccount.accountNumber + " created!", "ok");
+  } catch (err) {
+    showAuthError(err.message);
+  }
+}
+
+async function handleLogout() {
+  try { await api("/api/logout", "POST"); } catch (_) {}
+  authToken = null;
+  currentAccount = null;
+  localStorage.removeItem("vv_token");
+  document.getElementById("app-view").classList.add("hidden");
+  document.getElementById("auth-view").classList.remove("hidden");
+}
+
+function enterDashboard(backendName) {
+  document.getElementById("auth-view").classList.add("hidden");
+  document.getElementById("app-view").classList.remove("hidden");
+  if (backendName) document.getElementById("backend-label").textContent = "Backend: " + backendName;
+  refreshAll();
+}
+
+function showPanel(name, btn) {
+  document.querySelectorAll(".panel").forEach(p => p.classList.add("hidden"));
+  document.getElementById("panel-" + name).classList.remove("hidden");
+  document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+  if (name === "ledger") loadLedger(false);
+}
+
+function switchCashMode(mode) {
+  cashMode = mode;
+  document.getElementById("mt-dep").classList.toggle("active", mode === "deposit");
+  document.getElementById("mt-wd").classList.toggle("active", mode === "withdraw");
+  document.getElementById("cash-submit-btn").textContent = mode === "deposit" ? "Deposit Funds" : "Withdraw Funds";
+}
+
+async function refreshAll() {
+  try {
+    const [me, accountsRes, txRes, alertRes, analytics] = await Promise.all([
+      api("/api/me"),
+      api("/api/accounts"),
+      api("/api/transactions"),
+      api("/api/fraud-alerts"),
+      api("/api/analytics")
+    ]);
+    currentAccount = me.account;
+    document.getElementById("backend-label").textContent = "Backend: " + me.backend;
+    document.getElementById("welcome-title").textContent = "Welcome, " + currentAccount.holderName;
+    document.getElementById("acc-number-badge").textContent = currentAccount.accountNumber;
+    document.getElementById("acc-type-badge").textContent = currentAccount.accountType;
+    document.getElementById("acc-email-text").textContent = currentAccount.email;
+    document.getElementById("new-limit-input").value = currentAccount.dailyLimit;
+
+    // Populate recipient dropdown
+    const sel = document.getElementById("tr-to");
+    sel.innerHTML = "";
+    accountsRes.accounts
+      .filter(a => a.accountNumber !== currentAccount.accountNumber)
+      .forEach(a => {
+        const opt = document.createElement("option");
+        opt.value = a.accountNumber;
+        opt.textContent = a.accountNumber + " — " + a.holderName + " (" + a.accountType + ")";
+        sel.appendChild(opt);
+      });
+
+    // KPIs
+    document.getElementById("kpi-balance").textContent = fmtRs(analytics.balance);
+    document.getElementById("kpi-daily").textContent = fmtRs(analytics.todayOutflow) + " / " + fmtRs(analytics.dailyLimit);
+    const pct = Math.min(100, Math.round((analytics.todayOutflow / Math.max(1, analytics.dailyLimit)) * 100));
+    document.getElementById("kpi-daily-bar").style.width = pct + "%";
+    document.getElementById("kpi-flow").textContent = "+" + fmtRs(analytics.totalInflow) + " / -" + fmtRs(analytics.totalOutflow);
+    document.getElementById("kpi-flags").textContent = analytics.flaggedCount;
+
+    allTransactions = txRes.transactions || [];
+    renderRecentTable();
+    renderHistoryTable();
+    renderFraudAlerts(alertRes.alerts || []);
+    renderAnalytics(analytics.spendByCategory || {});
+  } catch (err) {
+    showToast("Session expired or server offline: " + err.message, "bad");
+  }
+}
+
+function statusBadge(status) {
+  if (status === "COMPLETED") return '<span class="badge badge-ok">COMPLETED</span>';
+  if (status === "FLAGGED_OTP") return '<span class="badge badge-warn">OTP HOLD</span>';
+  return '<span class="badge badge-bad">' + status + '</span>';
+}
+
+function renderRecentTable() {
+  const tbody = document.getElementById("recent-tx-body");
+  tbody.innerHTML = "";
+  allTransactions.slice(0, 8).forEach(tx => {
+    const isIn = tx.toAccount === currentAccount.accountNumber && tx.fromAccount !== currentAccount.accountNumber;
+    const party = tx.txType === "TRANSFER"
+      ? (isIn ? "From " + tx.fromAccount : "To " + tx.toAccount)
+      : (tx.txType === "DEPOSIT" ? "Self Deposit" : "Cash / ATM");
+    const actionHtml = tx.status === "FLAGGED_OTP"
+      ? `<button class="btn btn-sm btn-primary" onclick="openOtpModal('${tx.txId}','${tx.otpCode || ""}','Risk Score: ${tx.riskScore}/100')">Verify OTP</button>`
+      : "-";
+    tbody.innerHTML += `<tr>
+      <td><code>${tx.txId}</code></td>
+      <td>${tx.txType}</td>
+      <td>${party}</td>
+      <td>${tx.category}</td>
+      <td style="font-weight:700;color:${isIn ? '#15803d' : '#0f172a'}">${isIn ? "+" : "-"}${fmtRs(tx.amount)}</td>
+      <td>${tx.riskScore}/100</td>
+      <td>${statusBadge(tx.status)}</td>
+      <td>${actionHtml}</td>
+    </tr>`;
+  });
+}
+
+function renderHistoryTable() {
+  const fType = document.getElementById("filter-type").value;
+  const fStatus = document.getElementById("filter-status").value;
+  const tbody = document.getElementById("full-tx-body");
+  tbody.innerHTML = "";
+  allTransactions
+    .filter(tx => (fType === "ALL" || tx.txType === fType) && (fStatus === "ALL" || tx.status === fStatus))
+    .forEach(tx => {
+      tbody.innerHTML += `<tr>
+        <td><code>${tx.txId}</code></td>
+        <td>${(tx.createdAt || "").replace("T", " ").substring(0, 19)}</td>
+        <td>${tx.txType}</td>
+        <td>${tx.fromAccount || "EXT"} &rarr; ${tx.toAccount || "EXT"}</td>
+        <td>${tx.category}</td>
+        <td>${tx.description || "-"}</td>
+        <td><strong>${fmtRs(tx.amount)}</strong></td>
+        <td>${tx.riskScore}/100</td>
+        <td>${statusBadge(tx.status)}</td>
+      </tr>`;
+    });
+}
+
+function renderFraudAlerts(alerts) {
+  const tbody = document.getElementById("fraud-body");
+  if (!alerts.length) {
+    tbody.innerHTML = '<tr><td colspan="6" class="muted">No fraud alerts triggered for this account yet. Try transferring &ge;&#8377;50,000 or &ge;80% of your balance to test the Fraud-Shield!</td></tr>';
+    return;
+  }
+  tbody.innerHTML = alerts.map(a => `<tr>
+    <td>#${a.alertId}</td>
+    <td><code>${a.txId}</code></td>
+    <td><strong>${a.riskScore}/100</strong></td>
+    <td>${a.triggeredRules}</td>
+    <td>${statusBadge(a.actionTaken === "OTP_VERIFIED" ? "COMPLETED" : a.actionTaken)}</td>
+    <td>${(a.createdAt || "").replace("T", " ").substring(0, 19)}</td>
+  </tr>`).join("");
+}
+
+function renderAnalytics(spendMap) {
+  const box = document.getElementById("category-bars");
+  const entries = Object.entries(spendMap);
+  if (!entries.length) {
+    box.innerHTML = '<p class="muted">No completed outgoing transactions yet.</p>';
+    return;
+  }
+  const maxVal = Math.max(...entries.map(e => Number(e[1])), 1);
+  box.innerHTML = entries.map(([cat, amt]) => {
+    const pct = Math.round((Number(amt) / maxVal) * 100);
+    return `<div>
+      <div class="cat-row-head"><span>${cat}</span><span>${fmtRs(amt)}</span></div>
+      <div class="cat-track"><div class="cat-fill" style="width:${pct}%"></div></div>
+    </div>`;
+  }).join("");
+}
+
+async function handleTransfer(e) {
+  e.preventDefault();
+  try {
+    const out = await api("/api/transfer", "POST", {
+      toAccount: document.getElementById("tr-to").value,
+      amount: document.getElementById("tr-amount").value,
+      category: document.getElementById("tr-category").value,
+      description: document.getElementById("tr-desc").value || "Fund Transfer"
+    });
+    handleTxOutcome(out);
+    document.getElementById("tr-amount").value = "";
+    document.getElementById("tr-desc").value = "";
+  } catch (err) {
+    showToast(err.message, "bad");
+  }
+}
+
+async function handleCashOp(e) {
+  e.preventDefault();
+  try {
+    const endpoint = cashMode === "deposit" ? "/api/deposit" : "/api/withdraw";
+    const out = await api(endpoint, "POST", {
+      amount: document.getElementById("cash-amount").value,
+      category: document.getElementById("cash-category").value,
+      description: document.getElementById("cash-desc").value || (cashMode === "deposit" ? "Deposit" : "Withdrawal")
+    });
+    handleTxOutcome(out);
+    document.getElementById("cash-amount").value = "";
+    document.getElementById("cash-desc").value = "";
+  } catch (err) {
+    showToast(err.message, "bad");
+  }
+}
+
+function handleTxOutcome(out) {
+  const tx = out.transaction;
+  if (tx.status === "FLAGGED_OTP") {
+    showToast(out.message, "warn");
+    openOtpModal(tx.txId, tx.otpCode, "Risk Score: " + tx.riskScore + "/100 | Rules: " + out.triggeredRules);
+  } else if (tx.status === "BLOCKED") {
+    showToast(out.message + " [" + out.triggeredRules + "]", "bad");
+  } else {
+    showToast(out.message, "ok");
+  }
+  refreshAll();
+}
+
+function openOtpModal(txId, demoOtp, reason) {
+  document.getElementById("otp-tx-id").value = txId;
+  document.getElementById("otp-demo-code").textContent = demoOtp || "Check server log";
+  document.getElementById("otp-reason").textContent = reason;
+  document.getElementById("otp-input").value = "";
+  document.getElementById("otp-modal").classList.remove("hidden");
+}
+
+function closeOtpModal() {
+  document.getElementById("otp-modal").classList.add("hidden");
+}
+
+async function handleVerifyOtp(e) {
+  e.preventDefault();
+  try {
+    const out = await api("/api/verify-otp", "POST", {
+      txId: document.getElementById("otp-tx-id").value,
+      otpCode: document.getElementById("otp-input").value.trim()
+    });
+    closeOtpModal();
+    showToast(out.message, "ok");
+    refreshAll();
+  } catch (err) {
+    showToast(err.message, "bad");
+  }
+}
+
+async function loadLedger(showVerifyToast) {
+  try {
+    const data = await api("/api/ledger");
+    const banner = document.getElementById("ledger-status");
+    banner.className = "banner " + (data.valid ? "banner-ok" : "banner-bad");
+    banner.textContent = (data.valid ? "VERIFIED: " : "TAMPER ALERT: ") + data.message +
+      " | Latest Hash: " + (data.latestHash || "").substring(0, 20) + "...";
+    if (showVerifyToast) showToast(data.message, data.valid ? "ok" : "bad");
+    document.getElementById("ledger-body").innerHTML = (data.blocks || []).map(b => `<tr>
+      <td>#${b.blockIndex}</td>
+      <td><code>${b.txId}</code></td>
+      <td><code>${b.payloadSummary}</code></td>
+      <td><code>${(b.prevHash || "").substring(0, 14)}...</code></td>
+      <td><code>${(b.currHash || "").substring(0, 28)}...</code></td>
+    </tr>`).join("");
+  } catch (err) {
+    showToast("Could not verify ledger: " + err.message, "bad");
+  }
+}
+
+async function handleUpdateLimit(e) {
+  e.preventDefault();
+  try {
+    const out = await api("/api/limit", "POST", { dailyLimit: document.getElementById("new-limit-input").value });
+    showToast(out.message, "ok");
+    refreshAll();
+  } catch (err) {
+    showToast(err.message, "bad");
+  }
+}
+
+function exportCsv() {
+  const rows = [["TX_ID", "Timestamp", "Type", "From", "To", "Category", "Amount", "RiskScore", "Status", "Description"]];
+  allTransactions.forEach(tx => rows.push([
+    tx.txId, tx.createdAt, tx.txType, tx.fromAccount || "", tx.toAccount || "",
+    tx.category, tx.amount, tx.riskScore, tx.status, (tx.description || "").replace(/,/g, " ")
+  ]));
+  const csv = rows.map(r => r.join(",")).join("\n");
+  const blob = new Blob([csv], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "VeriVault_Statement_" + (currentAccount ? currentAccount.accountNumber : "export") + ".csv";
+  a.click();
+}
+
+// Initial bootstrap check
+(async function init() {
+  try {
+    await api("/api/health");
+    if (authToken) {
+      const me = await api("/api/me");
+      currentAccount = me.account;
+      enterDashboard(me.backend);
+    }
+  } catch (_) {
+    document.getElementById("offline-banner").classList.remove("hidden");
+  }
+})();
+
+  </script>
+</body>
+</html>
