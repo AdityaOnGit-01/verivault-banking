@@ -1,3 +1,9 @@
 out/
 data/
 .DS_Store
+
+reports_and_guides/
+docs/VIVA_QUESTIONS_AND_ANSWERS.txt
+TERMINAL_COMMANDS_MAC_AND_WINDOWS.txt
+run_mac_linux.txt
+run_windows_bat.txt
